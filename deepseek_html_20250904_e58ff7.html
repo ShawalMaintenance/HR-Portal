@@ -1,0 +1,869 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HR Portal - Secure Employee Access</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --accent: #e74c3c;
+            --light: #ecf0f1;
+            --dark: #2c3e50;
+        }
+        
+        body {
+            background-color: #f8f9fa;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        .navbar {
+            background-color: var(--primary);
+        }
+        
+        .card {
+            border-radius: 10px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+            border: none;
+        }
+        
+        .card-header {
+            background-color: var(--primary);
+            color: white;
+            border-radius: 10px 10px 0 0 !important;
+        }
+        
+        .btn-primary {
+            background-color: var(--secondary);
+            border: none;
+        }
+        
+        .btn-primary:hover {
+            background-color: #2980b9;
+        }
+        
+        .btn-danger {
+            background-color: var(--accent);
+            border: none;
+        }
+        
+        .btn-success {
+            background-color: #27ae60;
+            border: none;
+        }
+        
+        .sidebar {
+            background-color: var(--dark);
+            color: white;
+            height: calc(100vh - 56px);
+            position: sticky;
+            top: 56px;
+        }
+        
+        .sidebar a {
+            color: white;
+            text-decoration: none;
+            display: block;
+            padding: 15px 20px;
+            transition: all 0.3s;
+        }
+        
+        .sidebar a:hover, .sidebar a.active {
+            background-color: rgba(255, 255, 255, 0.1);
+            border-left: 4px solid var(--secondary);
+        }
+        
+        .balance-card {
+            text-align: center;
+            transition: transform 0.3s;
+        }
+        
+        .balance-card:hover {
+            transform: translateY(-5px);
+        }
+        
+        .balance-value {
+            font-size: 2.5rem;
+            font-weight: bold;
+        }
+        
+        .annual-leave {
+            color: #27ae60;
+        }
+        
+        .medical-leave {
+            color: #e67e22;
+        }
+        
+        .absence {
+            color: #e74c3c;
+        }
+        
+        #content {
+            min-height: calc(100vh - 56px);
+        }
+        
+        .section {
+            display: none;
+        }
+        
+        .section.active {
+            display: block;
+        }
+        
+        .table th {
+            background-color: var(--primary);
+            color: white;
+        }
+        
+        .status-badge {
+            padding: 5px 10px;
+            border-radius: 20px;
+            font-size: 0.8rem;
+        }
+        
+        .approved {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        
+        .pending {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        
+        .rejected {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        
+        .employee-card {
+            transition: all 0.3s;
+        }
+        
+        .employee-card:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
+        }
+        
+        .action-buttons {
+            white-space: nowrap;
+        }
+        
+        .export-btn {
+            background-color: #27ae60;
+            border: none;
+            margin-right: 10px;
+        }
+        
+        .export-btn:hover {
+            background-color: #219653;
+        }
+        
+        .form-section {
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .requests-table {
+            font-size: 0.9rem;
+        }
+        
+        .login-container {
+            max-width: 400px;
+            margin: 100px auto;
+            padding: 20px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: 0 0 20px rgba(0, 0, 0, 0.1);
+        }
+        
+        .user-info {
+            color: white;
+            margin-right: 15px;
+        }
+        
+        .access-denied {
+            text-align: center;
+            padding: 40px;
+            color: #e74c3c;
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation Bar (will be shown after login) -->
+    <nav class="navbar navbar-expand-lg navbar-dark" id="mainNavbar" style="display: none;">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="#">
+                <i class="fas fa-users-cog me-2"></i>
+                HR Portal
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <span class="nav-link user-info" id="userInfo">
+                            <i class="fas fa-user me-1"></i> 
+                            <span id="userRole"></span>: <span id="userName"></span>
+                        </span>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="#" id="logoutBtn">
+                            <i class="fas fa-sign-out-alt me-1"></i> Logout
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Login Section -->
+    <div class="container" id="loginSection">
+        <div class="login-container">
+            <h2 class="text-center mb-4">HR Portal Login</h2>
+            <form id="loginForm">
+                <div class="mb-3">
+                    <label for="loginEmployeeId" class="form-label">Employee ID</label>
+                    <input type="text" class="form-control" id="loginEmployeeId" required>
+                </div>
+                <div class="mb-3">
+                    <label for="loginPassword" class="form-label">Password</label>
+                    <input type="password" class="form-control" id="loginPassword" required>
+                </div>
+                <button type="submit" class="btn btn-primary w-100">Login</button>
+            </form>
+            <div class="text-center mt-3">
+                <p>Demo Logins:<br>
+                HR Manager: HR001 / password<br>
+                Employee: EMP001 / password</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Content (will be shown after login) -->
+    <div class="container-fluid" id="mainContent" style="display: none;">
+        <div class="row">
+            <!-- Sidebar -->
+            <div class="col-md-2 p-0 sidebar d-none d-md-block">
+                <a href="#" class="active" data-section="dashboard">
+                    <i class="fas fa-tachometer-alt me-2"></i> Dashboard
+                </a>
+                <a href="#" data-section="leave" id="leaveLink">
+                    <i class="fas fa-calendar-minus me-2"></i> Leave Application
+                </a>
+                <a href="#" data-section="gatepass" id="gatepassLink">
+                    <i class="fas fa-door-open me-2"></i> Gate Pass
+                </a>
+                <a href="#" data-section="reports" id="reportsLink">
+                    <i class="fas fa-chart-bar me-2"></i> Reports
+                </a>
+                <a href="#" data-section="employees" id="employeesLink" style="display: none;">
+                    <i class="fas fa-list me-2"></i> Employee List
+                </a>
+                <a href="#" data-section="register" id="registerLink" style="display: none;">
+                    <i class="fas fa-user-plus me-2"></i> Register Employee
+                </a>
+                <a href="#" data-section="absence" id="absenceLink" style="display: none;">
+                    <i class="fas fa-user-times me-2"></i> Absence Record
+                </a>
+            </div>
+
+            <!-- Main Content Area -->
+            <div class="col-md-10" id="content">
+                <!-- Dashboard Section -->
+                <div class="section active" id="dashboard">
+                    <div class="p-4">
+                        <h2 class="mb-4">Employee Dashboard</h2>
+                        
+                        <div class="row mb-4">
+                            <div class="col-md-4">
+                                <div class="card balance-card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Annual Leave</h5>
+                                        <div class="balance-value annual-leave" id="annualBalance">18</div>
+                                        <p class="card-text">Days remaining</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card balance-card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Medical Leave</h5>
+                                        <div class="balance-value medical-leave" id="medicalBalance">14</div>
+                                        <p class="card-text">Days remaining</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="card balance-card">
+                                    <div class="card-body">
+                                        <h5 class="card-title">Other Leave</h5>
+                                        <div class="balance-value absence" id="otherBalance">5</div>
+                                        <p class="card-text">Days remaining</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h5 class="mb-0">My Leave Applications</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="list-group" id="myLeaveRequests">
+                                            <a href="#" class="list-group-item list-group-item-action">
+                                                <div class="d-flex w-100 justify-content-between">
+                                                    <h6 class="mb-1">Annual Leave</h6>
+                                                    <small class="text-muted">2 days ago</small>
+                                                </div>
+                                                <p class="mb-1">From: 15 Aug 2023 To: 18 Aug 2023</p>
+                                                <small class="pending status-badge">Pending</small>
+                                            </a>
+                                            <a href="#" class="list-group-item list-group-item-action">
+                                                <div class="d-flex w-100 justify-content-between">
+                                                    <h6 class="mb-1">Medical Leave</h6>
+                                                    <small class="text-muted">3 weeks ago</small>
+                                                </div>
+                                                <p class="mb-1">From: 24 Jul 2023 To: 25 Jul 2023</p>
+                                                <small class="approved status-badge">Approved</small>
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <div class="card">
+                                    <div class="card-header">
+                                        <h5 class="mb-0">My Gate Pass Requests</h5>
+                                    </div>
+                                    <div class="card-body">
+                                        <div class="list-group" id="myGatepassRequests">
+                                            <a href="#" class="list-group-item list-group-item-action">
+                                                <div class="d-flex w-100 justify-content-between">
+                                                    <h6 class="mb-1">Client Meeting</h6>
+                                                    <small class="text-muted">5 hours ago</small>
+                                                </div>
+                                                <p class="mb-1">Date: 16 Aug 2023 • Time: 2:00 PM - 4:00 PM</p>
+                                                <small class="pending status-badge">Pending</small>
+                                            </a>
+                                            <a href="#" class="list-group-item list-group-item-action">
+                                                <div class="d-flex w-100 justify-content-between">
+                                                    <h6 class="mb-1">Doctor Appointment</h6>
+                                                    <small class="text-muted">2 weeks ago</small>
+                                                </div>
+                                                <p class="mb-1">Date: 02 Aug 2023 • Time: 10:00 AM - 11:30 AM</p>
+                                                <small class="approved status-badge">Approved</small>
+                                            </a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Leave Application Section -->
+                <div class="section" id="leave">
+                    <div class="p-4">
+                        <h2 class="mb-4">Leave Application</h2>
+                        
+                        <div class="card">
+                            <div class="card-body">
+                                <form id="leaveForm">
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">Employee</label>
+                                            <input type="text" class="form-control" id="leaveEmployeeName" readonly>
+                                            <input type="hidden" id="leaveEmployeeId">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="leaveType" class="form-label">Leave Type *</label>
+                                            <select class="form-select" id="leaveType" required>
+                                                <option value="">Select Leave Type</option>
+                                                <option value="annual">Annual Leave</option>
+                                                <option value="medical">Medical Leave</option>
+                                                <option value="other">Other Leave</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label for="leaveStart" class="form-label">Start Date *</label>
+                                            <input type="date" class="form-control" id="leaveStart" required>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="leaveEnd" class="form-label">End Date *</label>
+                                            <input type="date" class="form-control" id="leaveEnd" required>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="leaveReason" class="form-label">Reason *</label>
+                                        <textarea class="form-control" id="leaveReason" rows="3" required></textarea>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="leaveAttachment" class="form-label">Attachment (if any)</label>
+                                        <input class="form-control" type="file" id="leaveAttachment">
+                                    </div>
+                                    
+                                    <button type="submit" class="btn btn-primary">Submit Application</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="card mt-4">
+                            <div class="card-header">
+                                <h5 class="mb-0">My Leave Applications</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-striped requests-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Type</th>
+                                                <th>Start Date</th>
+                                                <th>End Date</th>
+                                                <th>Reason</th>
+                                                <th>Status</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="myLeaveRequestsTable">
+                                            <tr>
+                                                <td>Annual Leave</td>
+                                                <td>2023-08-15</td>
+                                                <td>2023-08-18</td>
+                                                <td>Family vacation</td>
+                                                <td><span class="pending status-badge">Pending</span></td>
+                                                <td>
+                                                    <button class="btn btn-sm btn-danger">Cancel</button>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td>Medical Leave</td>
+                                                <td>2023-07-24</td>
+                                                <td>2023-07-25</td>
+                                                <td>Medical appointment</td>
+                                                <td><span class="approved status-badge">Approved</span></td>
+                                                <td>
+                                                    <button class="btn btn-sm btn-info">View</button>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Gate Pass Section -->
+                <div class="section" id="gatepass">
+                    <div class="p-4">
+                        <h2 class="mb-4">Gate Pass Request</h2>
+                        
+                        <div class="card">
+                            <div class="card-body">
+                                <form id="gatepassForm">
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label class="form-label">Employee</label>
+                                            <input type="text" class="form-control" id="gatepassEmployeeName" readonly>
+                                            <input type="hidden" id="gatepassEmployeeId">
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="gatepassDate" class="form-label">Date *</label>
+                                            <input type="date" class="form-control" id="gatepassDate" required>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="row mb-3">
+                                        <div class="col-md-6">
+                                            <label for="gatepassOut" class="form-label">Time Out *</label>
+                                            <input type="time" class="form-control" id="gatepassOut" required>
+                                        </div>
+                                        <div class="col-md-6">
+                                            <label for="gatepassIn" class="form-label">Expected Return Time *</label>
+                                            <input type="time" class="form-control" id="gatepassIn" required>
+                                        </div>
+                                    </div>
+                                    
+                                    <div class="mb-3">
+                                        <label for="gatepassReason" class="form-label">Reason *</label>
+                                        <textarea class="form-control" id="gatepassReason" rows="3" required></textarea>
+                                    </div>
+                                    
+                                    <button type="submit" class="btn btn-primary">Submit Request</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="card mt-4">
+                            <div class="card-header">
+                                <h5 class="mb-0">My Gate Pass Requests</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="table-responsive">
+                                    <table class="table table-striped requests-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Date</th>
+                                                <th>Time Out</th>
+                                                <th>Expected Return</th>
+                                                <th>Reason</th>
+                                                <th>Status</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="myGatepassRequestsTable">
+                                            <tr>
+                                                <td>2023-08-16</td>
+                                                <td>14:00</td>
+                                                <td>16:00</td>
+                                                <td>Client meeting</td>
+                                                <td><span class="pending status-badge">Pending</span></td>
+                                                <td>
+                                                    <button class="btn btn-sm btn-danger">Cancel</button>
+                                                </td>
+                                            </tr>
+                                            <tr>
+                                                <td>2023-08-02</td>
+                                                <td>10:00</td>
+                                                <td>11:30</td>
+                                                <td>Doctor appointment</td>
+                                                <td><span class="approved status-badge">Approved</span></td>
+                                                <td>
+                                                    <button class="btn btn-sm btn-info">View</button>
+                                                </td>
+                                            </tr>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Employee List Section (HR Only) -->
+                <div class="section" id="employees">
+                    <div class="p-4 access-denied">
+                        <i class="fas fa-exclamation-triangle fa-4x mb-3"></i>
+                        <h3>Access Restricted</h3>
+                        <p>You do not have permission to view this section.</p>
+                        <p>Only HR Managers can access employee data.</p>
+                    </div>
+                </div>
+
+                <!-- Register Employee Section (HR Only) -->
+                <div class="section" id="register">
+                    <div class="p-4 access-denied">
+                        <i class="fas fa-exclamation-triangle fa-4x mb-3"></i>
+                        <h3>Access Restricted</h3>
+                        <p>You do not have permission to view this section.</p>
+                        <p>Only HR Managers can register new employees.</p>
+                    </div>
+                </div>
+
+                <!-- Absence Section (HR Only) -->
+                <div class="section" id="absence">
+                    <div class="p-4 access-denied">
+                        <i class="fas fa-exclamation-triangle fa-4x mb-3"></i>
+                        <h3>Access Restricted</h3>
+                        <p>You do not have permission to view this section.</p>
+                        <p>Only HR Managers can record employee absences.</p>
+                    </div>
+                </div>
+
+                <!-- Reports Section -->
+                <div class="section" id="reports">
+                    <div class="p-4">
+                        <h2 class="mb-4">My Leave Reports</h2>
+                        
+                        <div class="card">
+                            <div class="card-body">
+                                <form id="reportForm">
+                                    <div class="row mb-3">
+                                        <div class="col-md-4">
+                                            <label for="reportType" class="form-label">Report Type</label>
+                                            <select class="form-select" id="reportType" required>
+                                                <option value="">Select Report Type</option>
+                                                <option value="leave">Leave Summary</option>
+                                                <option value="gatepass">Gate Pass Summary</option>
+                                            </select>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label for="reportStart" class="form-label">Start Date</label>
+                                            <input type="date" class="form-control" id="reportStart" required>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <label for="reportEnd" class="form-label">End Date</label>
+                                            <input type="date" class="form-control" id="reportEnd" required>
+                                        </div>
+                                    </div>
+                                    <button type="submit" class="btn btn-primary">Generate Report</button>
+                                </form>
+                            </div>
+                        </div>
+
+                        <div class="card mt-4">
+                            <div class="card-header">
+                                <h5 class="mb-0">My Leave Balance</h5>
+                            </div>
+                            <div class="card-body">
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <div class="card">
+                                            <div class="card-body text-center">
+                                                <h5>Annual Leave</h5>
+                                                <div class="balance-value annual-leave">18</div>
+                                                <p class="card-text">Days remaining</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="card">
+                                            <div class="card-body text-center">
+                                                <h5>Medical Leave</h5>
+                                                <div class="balance-value medical-leave">14</div>
+                                                <p class="card-text">Days remaining</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="card">
+                                            <div class="card-body text-center">
+                                                <h5>Other Leave</h5>
+                                                <div class="balance-value absence">5</div>
+                                                <p class="card-text">Days remaining</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Sample user data (in a real application, this would be stored securely on the server)
+        const users = {
+            "HR001": { 
+                password: "password", 
+                name: "Sarah Wilson", 
+                role: "HR Manager",
+                department: "Human Resources",
+                annualLeave: 22,
+                medicalLeave: 16,
+                otherLeave: 8
+            },
+            "EMP001": { 
+                password: "password", 
+                name: "John Doe", 
+                role: "Employee",
+                department: "Information Technology",
+                annualLeave: 18,
+                medicalLeave: 14,
+                otherLeave: 5
+            },
+            "EMP002": { 
+                password: "password", 
+                name: "Jane Smith", 
+                role: "Employee",
+                department: "Finance",
+                annualLeave: 20,
+                medicalLeave: 12,
+                otherLeave: 6
+            }
+        };
+
+        // Current user variable
+        let currentUser = null;
+
+        // Login functionality
+        document.getElementById('loginForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const employeeId = document.getElementById('loginEmployeeId').value;
+            const password = document.getElementById('loginPassword').value;
+            
+            if (users[employeeId] && users[employeeId].password === password) {
+                // Login successful
+                currentUser = {
+                    id: employeeId,
+                    ...users[employeeId]
+                };
+                
+                // Show main content, hide login
+                document.getElementById('loginSection').style.display = 'none';
+                document.getElementById('mainNavbar').style.display = 'flex';
+                document.getElementById('mainContent').style.display = 'flex';
+                
+                // Update user info in navbar
+                document.getElementById('userName').textContent = currentUser.name;
+                document.getElementById('userRole').textContent = currentUser.role;
+                
+                // Update dashboard with user-specific data
+                document.getElementById('annualBalance').textContent = currentUser.annualLeave;
+                document.getElementById('medicalBalance').textContent = currentUser.medicalLeave;
+                document.getElementById('otherBalance').textContent = currentUser.otherLeave;
+                
+                // Set employee name in forms
+                document.getElementById('leaveEmployeeName').value = currentUser.name;
+                document.getElementById('leaveEmployeeId').value = currentUser.id;
+                document.getElementById('gatepassEmployeeName').value = currentUser.name;
+                document.getElementById('gatepassEmployeeId').value = currentUser.id;
+                
+                // Show/hide HR-only menu items based on role
+                if (currentUser.role === "HR Manager") {
+                    document.getElementById('employeesLink').style.display = 'block';
+                    document.getElementById('registerLink').style.display = 'block';
+                    document.getElementById('absenceLink').style.display = 'block';
+                }
+                
+                alert(`Welcome, ${currentUser.name}!`);
+            } else {
+                alert('Invalid employee ID or password. Please try again.');
+            }
+        });
+
+        // Logout functionality
+        document.getElementById('logoutBtn').addEventListener('click', function(e) {
+            e.preventDefault();
+            currentUser = null;
+            document.getElementById('loginSection').style.display = 'block';
+            document.getElementById('mainNavbar').style.display = 'none';
+            document.getElementById('mainContent').style.display = 'none';
+            document.getElementById('loginForm').reset();
+        });
+
+        // Navigation between sections
+        document.querySelectorAll('.sidebar a').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                // Remove active class from all links
+                document.querySelectorAll('.sidebar a').forEach(l => l.classList.remove('active'));
+                
+                // Add active class to clicked link
+                this.classList.add('active');
+                
+                // Hide all sections
+                document.querySelectorAll('.section').forEach(section => {
+                    section.classList.remove('active');
+                });
+                
+                // Show the target section
+                const sectionId = this.getAttribute('data-section');
+                document.getElementById(sectionId).classList.add('active');
+            });
+        });
+
+        // Leave form submission
+        document.getElementById('leaveForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const leaveType = document.getElementById('leaveType').value;
+            const startDate = document.getElementById('leaveStart').value;
+            const endDate = document.getElementById('leaveEnd').value;
+            const reason = document.getElementById('leaveReason').value;
+            
+            // Add to leave requests table
+            const table = document.getElementById('myLeaveRequestsTable');
+            const newRow = table.insertRow();
+            
+            newRow.innerHTML = `
+                <td>${leaveType.charAt(0).toUpperCase() + leaveType.slice(1)} Leave</td>
+                <td>${startDate}</td>
+                <td>${endDate}</td>
+                <td>${reason}</td>
+                <td><span class="pending status-badge">Pending</span></td>
+                <td>
+                    <button class="btn btn-sm btn-danger">Cancel</button>
+                </td>
+            `;
+            
+            // Also add to dashboard list
+            const list = document.getElementById('myLeaveRequests');
+            const newItem = document.createElement('a');
+            newItem.className = 'list-group-item list-group-item-action';
+            newItem.innerHTML = `
+                <div class="d-flex w-100 justify-content-between">
+                    <h6 class="mb-1">${leaveType.charAt(0).toUpperCase() + leaveType.slice(1)} Leave</h6>
+                    <small class="text-muted">Just now</small>
+                </div>
+                <p class="mb-1">From: ${startDate} To: ${endDate}</p>
+                <small class="pending status-badge">Pending</small>
+            `;
+            list.prepend(newItem);
+            
+            alert('Leave application submitted successfully!');
+            this.reset();
+        });
+
+        // Gate Pass form submission
+        document.getElementById('gatepassForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const gatepassDate = document.getElementById('gatepassDate').value;
+            const timeOut = document.getElementById('gatepassOut').value;
+            const timeIn = document.getElementById('gatepassIn').value;
+            const reason = document.getElementById('gatepassReason').value;
+            
+            // Add to gatepass requests table
+            const table = document.getElementById('myGatepassRequestsTable');
+            const newRow = table.insertRow();
+            
+            newRow.innerHTML = `
+                <td>${gatepassDate}</td>
+                <td>${timeOut}</td>
+                <td>${timeIn}</td>
+                <td>${reason}</td>
+                <td><span class="pending status-badge">Pending</span></td>
+                <td>
+                    <button class="btn btn-sm btn-danger">Cancel</button>
+                </td>
+            `;
+            
+            // Also add to dashboard list
+            const list = document.getElementById('myGatepassRequests');
+            const newItem = document.createElement('a');
+            newItem.className = 'list-group-item list-group-item-action';
+            newItem.innerHTML = `
+                <div class="d-flex w-100 justify-content-between">
+                    <h6 class="mb-1">Gate Pass</h6>
+                    <small class="text-muted">Just now</small>
+                </div>
+                <p class="mb-1">Date: ${gatepassDate} • Time: ${timeOut} - ${timeIn}</p>
+                <small class="pending status-badge">Pending</small>
+            `;
+            list.prepend(newItem);
+            
+            alert('Gate pass request submitted successfully!');
+            this.reset();
+        });
+
+        // Report form submission
+        document.getElementById('reportForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            alert('Report generation functionality would be implemented here. It would only show data for the logged-in user.');
+        });
+    </script>
+</body>
+</html>
